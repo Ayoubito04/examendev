@@ -11,14 +11,13 @@ export class ApiError extends Error {
   }
 }
 
-// Cliente HTTP de la API real (PostgreSQL). Añade el token JWT y datos de sesión.
+// Cliente HTTP de la API real (PostgreSQL). Añade el token JWT de la sesión.
+// La identidad sale solo del token: no se envían cabeceras X-Usuario-*.
 export async function http(ruta, { metodo = 'GET', cuerpo, conToken = true } = {}) {
   const cabeceras = { Accept: 'application/json' };
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
   const sesion = conToken ? leerSesion() : null;
   if (sesion?.token) cabeceras.Authorization = `Bearer ${sesion.token}`;
-  if (sesion?.usuario?.email) cabeceras['X-Usuario-Email'] = sesion.usuario.email;
-  if (sesion?.usuario?.nick) cabeceras['X-Usuario-Nick'] = sesion.usuario.nick;
 
   let respuesta;
   try {

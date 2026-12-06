@@ -5,9 +5,10 @@ import Trivia from '../components/Trivia.jsx';
 import Resultados from '../components/Resultados.jsx';
 import ResultadosTrivia from '../components/ResultadosTrivia.jsx';
 import RepasoErrores from '../components/RepasoErrores.jsx';
-import { Spinner } from '../components/estados/Estados.jsx';
+import { EstadoError, Spinner } from '../components/estados/Estados.jsx';
 import NoEncontrado from './NoEncontrado.jsx';
-import { PREGUNTAS, PREGUNTA_POR_ID, getModulo } from '../data/index.js';
+import { getModulo } from '../data/modulos.js';
+import { useCatalogo } from '../context/CatalogoContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useProgress } from '../context/ProgressContext.jsx';
 import { corregir, crearTest } from '../utils/quiz.js';
@@ -46,11 +47,34 @@ export default function Test() {
   return <TestModulo key={`${moduloId}?${searchParams.toString()}`} />;
 }
 
+// Espera a que el banco de preguntas llegue de la API antes de montar el test,
+// para que lo que se crea, oculta o borra en el panel se refleje siempre.
 function TestModulo() {
+  const { moduloId } = useParams();
+  const catalogo = useCatalogo();
+  const modulo = getModulo(moduloId);
+
+  if (!modulo) return <NoEncontrado />;
+  if (catalogo.cargando)
+    return (
+      <div className="pagina-cargando">
+        <Spinner etiqueta="Cargando las preguntas" />
+      </div>
+    );
+  if (catalogo.error)
+    return (
+      <section className="contenedor contenedor--estrecho">
+        <EstadoError error={catalogo.error} onReintentar={catalogo.reintentar} titulo="No se han podido cargar las preguntas" />
+      </section>
+    );
+  return <TestConPreguntas modulo={modulo} />;
+}
+
+function TestConPreguntas({ modulo }) {
   const { moduloId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const modulo = getModulo(moduloId);
+  const { preguntasDe, preguntaPorId } = useCatalogo();
   const { usuario, comprobando } = useAuth();
   const { statsModulo, registrarIntento } = useProgress();
 
@@ -59,13 +83,13 @@ function TestModulo() {
   const tema = modulo && temaParam !== null && modulo.temas[Number(temaParam)] !== undefined ? Number(temaParam) : null;
 
   const banco = useMemo(() => {
-    const todas = PREGUNTAS[moduloId] ?? [];
+    const todas = preguntasDe(moduloId);
     return tema === null ? todas : todas.filter((p) => p.tema === tema);
-  }, [moduloId, tema]);
+  }, [preguntasDe, moduloId, tema]);
 
   const pendientes = useMemo(
-    () => (modulo ? statsModulo(moduloId).pendientes.map((id) => PREGUNTA_POR_ID[id]).filter(Boolean) : []),
-    [modulo, moduloId, statsModulo],
+    () => (modulo ? statsModulo(moduloId).pendientes.map(preguntaPorId).filter(Boolean) : []),
+    [modulo, moduloId, statsModulo, preguntaPorId],
   );
 
   const modoInicial = searchParams.get('modo');
@@ -122,8 +146,6 @@ function TestModulo() {
     [test, moduloId, registrarIntento],
   );
 
-  if (!modulo) return <NoEncontrado />;
-
   // El modo trivia requiere que el usuario esté autenticado.
   if (modoInicial === 'trivia' || test?.modo === 'trivia') {
     if (comprobando) {
@@ -152,7 +174,7 @@ function TestModulo() {
   if (test && fin) {
     const falladas = test.preguntas
       .filter((p, i) => fin.respuestas[i] !== p.correcta)
-      .map((p) => PREGUNTA_POR_ID[p.id]);
+      .map((p) => preguntaPorId(p.id) ?? p);
     return (
       <Resultados
         modulo={modulo}

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import Logo from './Logo.jsx';
-import { CICLOS } from '../data/index.js';
+import { CICLOS } from '../data/modulos.js';
 import { SITE } from '../config.js';
 
 export default function Footer() {

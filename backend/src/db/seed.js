@@ -231,12 +231,13 @@ export async function seed({ cerrarPool = true } = {}) {
         }
 
         await client.query(
-          `INSERT INTO preguntas (id, modulo_id, tema_id, enunciado, explicacion, dificultad, activa)
-           VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+          `INSERT INTO preguntas (id, modulo_id, tema_id, enunciado, codigo, explicacion, dificultad, activa)
+           VALUES ($1, $2, $3, $4, $7, $5, $6, TRUE)
            ON CONFLICT (id) DO UPDATE SET
              modulo_id = EXCLUDED.modulo_id,
              tema_id = EXCLUDED.tema_id,
              enunciado = EXCLUDED.enunciado,
+             codigo = EXCLUDED.codigo,
              explicacion = EXCLUDED.explicacion,
              dificultad = EXCLUDED.dificultad,
              activa = EXCLUDED.activa`,
@@ -247,6 +248,7 @@ export async function seed({ cerrarPool = true } = {}) {
             p.enunciado,
             p.explicacion ?? null,
             p.dificultad ?? 'media',
+            p.codigo ?? null,
           ]
         );
         totalPreguntas++;

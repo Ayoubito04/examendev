@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MODULOS } from '../data/index.js';
+import { MODULOS } from '../data/modulos.js';
 import { SITE } from '../config.js';
 
 const MOTIVOS = ['Duda sobre una pregunta', 'Error en una pregunta', 'Sugerencia de módulo o mejora', 'Otro'];

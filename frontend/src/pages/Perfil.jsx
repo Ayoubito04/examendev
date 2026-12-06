@@ -11,7 +11,7 @@ import { evaluarLogros } from '../utils/logros.js';
 import { formatearPuntos } from '../utils/puntos.js';
 import { validarNick } from '../utils/validacion.js';
 import { formatearFecha } from '../utils/quiz.js';
-import { getModulo } from '../data/index.js';
+import { getModulo } from '../data/modulos.js';
 
 function EditarPerfil({ usuario, onGuardado }) {
   const [nick, setNick] = useState(usuario.nick);

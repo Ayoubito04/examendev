@@ -1,7 +1,7 @@
 // "Base de datos" simulada en localStorage para desarrollar sin backend.
 // Incluye usuarios de demostración para que el ranking no salga vacío.
 import { LATENCIA_MOCK } from '../config.js';
-import { MODULOS } from '../../data/index.js';
+import { MODULOS } from '../../data/modulos.js';
 
 const CLAVE = 'examendev:mock-db';
 const VERSION = 1;

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { PREGUNTAS, getModulo } from '../data/index.js';
+import { getModulo } from '../data/modulos.js';
+import { useCatalogo } from './CatalogoContext.jsx';
 import { http } from '../api/http.js';
 
 const ProgressContext = createContext(null);
@@ -12,7 +13,9 @@ const ESTADO_INICIAL = {
   porPregunta: {},
 };
 
-const moduloDePregunta = (preguntaId) => preguntaId.slice(0, preguntaId.lastIndexOf('-'));
+// Ids del seed: "<modulo>-<nn>". Las preguntas creadas en el panel usan otro formato, así que
+// primero se busca el módulo en el catálogo y solo si no está se deduce del id.
+const moduloPorId = (preguntaId) => preguntaId.slice(0, preguntaId.lastIndexOf('-'));
 
 const normalizarFallo = (valor) =>
   typeof valor === 'number'
@@ -22,6 +25,7 @@ const normalizarFallo = (valor) =>
 export function ProgressProvider({ children }) {
   // El progreso vive en la base de datos PostgreSQL (no en localStorage).
   const [progreso, setProgreso] = useState(ESTADO_INICIAL);
+  const { preguntasDe, preguntaPorId } = useCatalogo();
 
   // Limpia cualquier resto antiguo que hubiera en localStorage de versiones previas.
   useEffect(() => {
@@ -134,7 +138,10 @@ export function ProgressProvider({ children }) {
 
     const statsModulo = (moduloId) => {
       const propios = intentos.filter((t) => t.moduloId === moduloId);
-      const pendientes = Object.keys(fallos).filter((id) => moduloDePregunta(id) === moduloId);
+      const pendientes = Object.keys(fallos).filter((id) => {
+        const p = preguntaPorId(id);
+        return p ? (p.moduloId ?? p.certificacionId) === moduloId : moduloPorId(id) === moduloId;
+      });
       return {
         intentos: propios.length,
         mejorNota: propios.length ? Math.max(...propios.map((t) => t.nota)) : null,
@@ -150,7 +157,7 @@ export function ProgressProvider({ children }) {
       const modulo = getModulo(moduloId);
       if (!modulo) return [];
       const temas = modulo.temas.map((nombre, indice) => ({ indice, nombre, aciertos: 0, fallos: 0, total: 0 }));
-      (PREGUNTAS[moduloId] ?? []).forEach((p) => {
+      preguntasDe(moduloId).forEach((p) => {
         const t = temas[p.tema];
         if (!t) return;
         t.total += 1;
@@ -169,7 +176,7 @@ export function ProgressProvider({ children }) {
     const pctModulo = (moduloId) => {
       let a = 0;
       let f = 0;
-      (PREGUNTAS[moduloId] ?? []).forEach((p) => {
+      preguntasDe(moduloId).forEach((p) => {
         a += porPregunta[p.id]?.a ?? 0;
         f += porPregunta[p.id]?.f ?? 0;
       });
@@ -193,7 +200,7 @@ export function ProgressProvider({ children }) {
       limpiarFallos,
       reiniciar,
     };
-  }, [progreso, registrarIntento, marcarDominada, actualizarProgreso, limpiarFallos, reiniciar]);
+  }, [progreso, preguntasDe, preguntaPorId, registrarIntento, marcarDominada, actualizarProgreso, limpiarFallos, reiniciar]);
 
   return <ProgressContext.Provider value={valor}>{children}</ProgressContext.Provider>;
 }
