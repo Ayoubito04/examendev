@@ -3,9 +3,15 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import Navbar from './Navbar.jsx';
 import Footer from './Footer.jsx';
 import { SITE } from '../config.js';
+import { tituloDeRuta } from '../utils/titulos.js';
 
 export default function Layout() {
   const { pathname, hash } = useLocation();
+
+  // Cada página tiene su propio título en la pestaña.
+  useEffect(() => {
+    document.title = tituloDeRuta(pathname);
+  }, [pathname]);
 
   // Al cambiar de página vuelve arriba, salvo que la URL apunte a un ancla.
   useEffect(() => {

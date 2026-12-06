@@ -21,12 +21,14 @@
   --naranja: #fa9852;
   --naranja-hover: #f5853a;
   --naranja-suave: rgba(250, 152, 82, 0.14);
+  /* Naranja para texto sobre fondo claro: el --naranja solo llega a 2,2:1 sobre blanco */
+  --naranja-texto: #a8540a;
   --rojo-aviso: #b01b33;
 
   /* Base del tema (no la sobrescriben las secciones oscuras) */
   --base-texto: #1e3740;
   --base-texto-2: #3f5a63;
-  --base-texto-3: #6b848c;
+  --base-texto-3: #56707a; /* 4,8:1 sobre #f5f5f5 (antes #6b848c, 3,6:1) */
   --base-borde: #e2e7e8;
   --base-superficie-2: #f5f6f4;
   --panel: #ffffff;
@@ -55,19 +57,19 @@
   --foco: #fa9852;
 
   /* Estados */
-  --ok: #138a52;
+  --ok: #0f6e42;
   --ok-suave: #e6f5ec;
   --ok-borde: #8fd1ad;
   --ko: #c0283f;
   --ko-suave: #fdecee;
   --ko-borde: #f0a8b3;
-  --aviso: #b8650f;
+  --aviso: #9a5208;
 
   /* Ciclos */
-  --dam: #1f6fb2;
+  --dam: #175a92;
   --daw: #7a3fc2;
-  --asir: #0f8a63;
-  --smr: #c26a12;
+  --asir: #0b6e4f;
+  --smr: #9a520a;
 
   --fuente: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
@@ -87,11 +89,12 @@
 :root[data-tema='oscuro'] {
   --base-texto: #e3ece7;
   --base-texto-2: #b3c4bc;
-  --base-texto-3: #84978f;
+  --base-texto-3: #93a69d;
   --base-borde: #23382d;
   --base-superficie-2: #14231b;
   --panel: #101d16;
   --marca-texto: #7fd3a4;
+  --naranja-texto: var(--naranja);
   --marca-suave: #173024;
   --pista: #24372d;
   --navbar-bg: rgba(9, 20, 14, 0.94);
@@ -127,6 +130,7 @@
 
 /* Variables para fondos oscuros (hero, bloques verdes, CTA final). */
 .seccion-oscura {
+  --naranja-texto: var(--naranja);
   --texto: #ffffff;
   --texto-2: rgba(255, 255, 255, 0.82);
   --texto-3: rgba(255, 255, 255, 0.6);
@@ -310,7 +314,7 @@ kbd {
 }
 
 .destacado {
-  color: var(--naranja);
+  color: var(--naranja-texto);
   text-decoration: underline;
   text-decoration-thickness: 0.08em;
   text-underline-offset: 0.16em;
@@ -5830,4 +5834,9 @@ html {
 .footer__enlaces-legales a:focus-visible {
   color: #fff;
   text-decoration: underline;
+}
+
+/* Modo oscuro: el número de cada paso sobre verde más oscuro para que el naranja contraste */
+:root[data-tema='oscuro'] .paso__numero {
+  background: var(--verde-800);
 }
