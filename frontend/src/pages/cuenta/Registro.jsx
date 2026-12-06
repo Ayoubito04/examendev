@@ -123,6 +123,14 @@ export default function Registro() {
               </span>
             )}
           </div>
+          <p className="registro__info-datos">
+            Usaremos tu correo para gestionar tu cuenta y tu nick aparecerá en el ranking. Puedes consultar, corregir o borrar tus datos cuando
+            quieras: lo explicamos en la{' '}
+            <Link to="/privacidad" className="enlace" target="_blank" rel="noopener">
+              política de privacidad
+            </Link>
+            .
+          </p>
           <button type="submit" className="btn btn--primario btn--lg btn--bloque" disabled={enviando} aria-busy={enviando}>
             {enviando ? (
               <>

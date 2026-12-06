@@ -61,6 +61,11 @@ export default function Footer() {
           © {new Date().getFullYear()} {SITE.nombre}
         </span>
         <span>Proyecto independiente de práctica. No sustituye al temario oficial de tu centro.</span>
+        <nav className="footer__enlaces-legales" aria-label="Información legal">
+          <Link to="/aviso-legal">Aviso legal</Link>
+          <Link to="/privacidad">Privacidad</Link>
+          <Link to="/privacidad#almacenamiento">Cookies</Link>
+        </nav>
       </div>
     </footer>
   );

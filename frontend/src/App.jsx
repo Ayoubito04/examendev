@@ -15,6 +15,8 @@ import Recuperar from './pages/cuenta/Recuperar.jsx';
 import Restablecer from './pages/cuenta/Restablecer.jsx';
 import Contacto from './pages/Contacto.jsx';
 import Normas from './pages/Normas.jsx';
+import Privacidad from './pages/legal/Privacidad.jsx';
+import AvisoLegal from './pages/legal/AvisoLegal.jsx';
 import NoEncontrado from './pages/NoEncontrado.jsx';
 import Panel from './pages/panel/Panel.jsx';
 import Resumen from './pages/panel/Resumen.jsx';
@@ -74,6 +76,8 @@ export default function App() {
         <Route path="restablecer" element={<Restablecer />} />
         <Route path="contacto" element={<Contacto />} />
         <Route path="normas" element={<Normas />} />
+        <Route path="privacidad" element={<Privacidad />} />
+        <Route path="aviso-legal" element={<AvisoLegal />} />
         <Route path="*" element={<NoEncontrado />} />
       </Route>
     </Routes>
