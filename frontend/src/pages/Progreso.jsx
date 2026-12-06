@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import GraficoRadar from '../components/graficos/GraficoRadar.jsx';
 import BarrasTema from '../components/graficos/BarrasTema.jsx';
 import { EstadoVacio } from '../components/estados/Estados.jsx';
-import { CICLOS, MODULOS, getModulo, modulosDeCiclo, nombreCorto } from '../data/index.js';
+import { CICLOS, MODULOS, getModulo, modulosDeCiclo, nombreCorto } from '../data/modulos.js';
 import { useProgress } from '../context/ProgressContext.jsx';
 import { formatearFecha, formatearNota, formatearTiempo } from '../utils/quiz.js';
 import { NOTA_APROBADO } from '../config.js';

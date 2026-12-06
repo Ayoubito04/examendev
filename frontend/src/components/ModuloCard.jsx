@@ -1,9 +1,10 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { contarPreguntas } from '../data/index.js';
+import { useCatalogo } from '../context/CatalogoContext.jsx';
 import { formatearNota } from '../utils/quiz.js';
 
 function ModuloCard({ modulo, stats }) {
+  const { contarPreguntas, error } = useCatalogo();
   const total = contarPreguntas(modulo.id);
   const pendientes = stats?.pendientes.length ?? 0;
 
@@ -19,7 +20,9 @@ function ModuloCard({ modulo, stats }) {
       </div>
 
       <h3 className="modulo-card__titulo">{modulo.nombre}</h3>
-      <p className="modulo-card__meta">{total} preguntas en el banco</p>
+      {!error && (
+        <p className="modulo-card__meta">{total === null ? 'Cargando preguntas…' : total === 0 ? 'Sin preguntas todavía' : `${total} preguntas en el banco`}</p>
+      )}
 
       {stats?.intentos ? (
         <p className="modulo-card__stats">

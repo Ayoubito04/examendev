@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import ModuloCard from '../components/ModuloCard.jsx';
-import { CICLOS, MODULOS, SECCIONES, getCiclo, modulosDeCiclo } from '../data/index.js';
+import { CICLOS, MODULOS, SECCIONES, getCiclo, modulosDeCiclo } from '../data/modulos.js';
 import { useProgress } from '../context/ProgressContext.jsx';
 
 const FILTROS = [{ id: 'todos', sigla: 'Todos' }, ...CICLOS];

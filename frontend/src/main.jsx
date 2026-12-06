@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { TemaProvider } from './context/TemaContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ProgressProvider } from './context/ProgressContext.jsx';
+import { CatalogoProvider } from './context/CatalogoContext.jsx';
 import './styles/global.css';
 
 createRoot(document.getElementById('root')).render(
@@ -12,9 +13,11 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <TemaProvider>
         <AuthProvider>
-          <ProgressProvider>
-            <App />
-          </ProgressProvider>
+          <CatalogoProvider>
+            <ProgressProvider>
+              <App />
+            </ProgressProvider>
+          </CatalogoProvider>
         </AuthProvider>
       </TemaProvider>
     </BrowserRouter>

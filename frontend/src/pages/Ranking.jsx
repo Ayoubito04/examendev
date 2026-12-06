@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { EstadoError, EstadoVacio, Esqueleto } from '../components/estados/Estados.jsx';
-import { CICLOS, MODULOS, getModulo } from '../data/index.js';
+import { CICLOS, MODULOS, getModulo } from '../data/modulos.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePeticion } from '../hooks/usePeticion.js';
 import { puntuacionesApi } from '../api/puntuaciones.js';

@@ -4,7 +4,7 @@ import { ApiError, http } from './http.js';
 import { leerSesion } from './sesion.js';
 import { esperar, guardarDb, leerDb, nuevoId, publico, usuarioDeToken } from './mock/db.js';
 import { inicioDeSemana } from '../utils/estadisticas.js';
-import { getModulo } from '../data/index.js';
+import { getModulo } from '../data/modulos.js';
 
 // tipo: 'global' | 'modulo' | 'semanal'; ciclo: 'DAM' | 'DAW' | 'ASIR' | 'SMR' | null
 function calcularRanking(db, { tipo, moduloId, ciclo, limite = 50 }) {

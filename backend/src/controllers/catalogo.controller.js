@@ -209,8 +209,11 @@ export async function getCatalogoCompleto(_req, res) {
       SELECT
         p.id,
         p.modulo_id AS "moduloId",
+        p.certificacion_id AS "certificacionId",
         (t.orden - 1)::int AS tema,
         p.enunciado,
+        p.codigo,
+        p.dificultad,
         p.explicacion,
         (
           SELECT JSON_AGG(o.texto ORDER BY o.id ASC)
@@ -240,8 +243,10 @@ export async function getCatalogoCompleto(_req, res) {
 
     const preguntasPorModulo = {};
     for (const row of resPreguntas.rows) {
-      if (!preguntasPorModulo[row.moduloId]) preguntasPorModulo[row.moduloId] = [];
-      preguntasPorModulo[row.moduloId].push(row);
+      // Las de certificaciones no tienen módulo: se agrupan por su certificación.
+      const clave = row.moduloId ?? row.certificacionId;
+      if (!preguntasPorModulo[clave]) preguntasPorModulo[clave] = [];
+      preguntasPorModulo[clave].push(row);
     }
 
     return res.json({

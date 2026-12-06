@@ -442,3 +442,7 @@ export const NOMBRES_CORTOS = {
 };
 
 export const nombreCorto = (id) => NOMBRES_CORTOS[id] ?? id;
+
+export const getModulo = (id) => MODULOS.find((m) => m.id === id);
+
+export const getCiclo = (id) => CICLOS.find((c) => c.id === id);

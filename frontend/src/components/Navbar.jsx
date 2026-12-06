@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo.jsx';
 import Avatar from './Avatar.jsx';
-import { CICLOS } from '../data/index.js';
+import { CICLOS } from '../data/modulos.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTema } from '../context/TemaContext.jsx';
 

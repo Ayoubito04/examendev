@@ -1,6 +1,6 @@
 // Cálculos sobre las partidas de trivia de un usuario. Los usa el mock;
 // la API real debe devolver el mismo formato (ver docs/API.md).
-import { getModulo } from '../data/index.js';
+import { getModulo } from '../data/modulos.js';
 
 const DIA = 86400000;
 const claveDia = (fecha) => {

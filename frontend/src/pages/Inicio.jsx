@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { CICLOS, MODULOS, TODAS_LAS_PREGUNTAS, modulosDeCiclo } from '../data/index.js';
+import { CICLOS, MODULOS, modulosDeCiclo } from '../data/modulos.js';
+import { useCatalogo } from '../context/CatalogoContext.jsx';
 import { MINUTOS_SIMULACRO, PREGUNTAS_POR_EXAMEN } from '../config.js';
 
 const PASOS = [
@@ -55,8 +56,10 @@ const Chevron = () => (
 );
 
 export default function Inicio() {
+  const { listo, totalPreguntas } = useCatalogo();
+  const preguntas = listo ? totalPreguntas.toLocaleString('es-ES') : '—';
   const cifras = [
-    { valor: TODAS_LAS_PREGUNTAS.length, texto: 'preguntas con explicación' },
+    { valor: preguntas, texto: 'preguntas con explicación' },
     { valor: MODULOS.length, texto: 'módulos técnicos' },
     { valor: CICLOS.length, texto: 'ciclos: DAM, DAW, ASIR y SMR' },
     { valor: '0 €', texto: 'sin registro ni suscripción' },
@@ -76,7 +79,7 @@ export default function Inicio() {
               <span className="pildora-hero__icono" aria-hidden="true">★</span>
               <span>
                 <small>Banco de preguntas</small>
-                {TODAS_LAS_PREGUNTAS.length} con explicación
+                {preguntas} con explicación
               </span>
             </li>
             <li className="pildora-hero">Simulacros de {MINUTOS_SIMULACRO} min</li>
