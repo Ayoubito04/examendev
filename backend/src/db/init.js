@@ -14,7 +14,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function probarConexionPostgres() {
-  const dbUrl = new URL(process.env.DATABASE_URL || 'postgresql://postgres:260504May@localhost:5432/examendev');
+  const dbUrl = new URL(process.env.DATABASE_URL);
   dbUrl.pathname = '/postgres';
   const client = new pg.Client({ connectionString: dbUrl.toString(), connectionTimeoutMillis: 2500 });
   try {
@@ -58,7 +58,7 @@ export async function asegurarBaseDeDatosLista() {
     }
 
     // 1. Asegurar que la BD examendev existe
-    const dbUrl = new URL(process.env.DATABASE_URL || 'postgresql://postgres:260504May@localhost:5432/examendev');
+    const dbUrl = new URL(process.env.DATABASE_URL);
     const dbName = dbUrl.pathname.replace(/^\//, '');
     dbUrl.pathname = '/postgres';
     const adminClient = new pg.Client({ connectionString: dbUrl.toString() });

@@ -16,29 +16,61 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const ES_PRODUCCION = process.env.NODE_ENV === 'production';
 
-app.use(cors());
-app.use(express.json());
+// CORS restringido a CORS_ORIGIN si está definido en .env (separado por comas)
+const origenesPermitidos = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors(
+    origenesPermitidos.length > 0
+      ? {
+          origin(origin, callback) {
+            if (!origin || origenesPermitidos.includes(origin)) {
+              return callback(null, true);
+            }
+            return callback(new Error('Origen no permitido por CORS'));
+          },
+          credentials: true,
+        }
+      : undefined
+  )
+);
+app.use(express.json({ limit: '1mb' }));
 
 // Endpoint de salud del servidor
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', servicio: 'ExamenDev API' });
 });
 
-// Rutas del Contrato entre Backend y Frontend (según PDF Página 3)
+// Rutas del Contrato entre Backend y Frontend
 // Se exponen tanto en la raíz (/ranking, /stats/temas, /respuestas, /perfil) como bajo /api/...
 const apiRouter = express.Router();
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/', perfilRoutes);
 apiRouter.use('/stats', statsRoutes);
 apiRouter.use('/ranking', rankingRoutes);
-apiRouter.use('/studio', studioRoutes);
+if (!ES_PRODUCCION) {
+  apiRouter.use('/studio', studioRoutes);
+}
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/', catalogoRoutes);
 apiRouter.use('/', partidasRoutes);
 
 app.use('/', apiRouter);
 app.use('/api', apiRouter);
+
+// Manejador de errores global para middlewares async (next(err))
+app.use((err, _req, res, _next) => {
+  console.error('Error no controlado en Express:', err);
+  return res.status(500).json({
+    mensaje: 'Error interno del servidor.',
+    error: 'Error interno del servidor.',
+  });
+});
 
 app.listen(PORT, async () => {
   console.log(`🚀 Servidor Backend de ExamenDev escuchando en http://localhost:${PORT}`);

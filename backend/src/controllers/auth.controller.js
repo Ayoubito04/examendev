@@ -2,18 +2,18 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { query } from '../db/pool.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'examendev_clave_secreta_super_segura_2026';
+import { JWT_SECRET, obtenerModulosAsignadosUsuario } from '../middlewares/auth.middleware.js';
 
 // Tokens de recuperación temporales en memoria (caducan a los 30 min)
 const tokensRecuperacion = new Map();
 
-export function formatearUsuario(u) {
+export function formatearUsuario(u, modulosAsignados = []) {
   return {
     id: String(u.id),
     nick: u.nick,
     email: u.email,
     rol: u.rol || 'usuario',
+    modulos_asignados: Array.isArray(modulosAsignados) ? modulosAsignados : [],
     avatar: u.avatar_url || 'zorro',
     avatar_url: u.avatar_url || 'zorro',
     ciclo_actual_id: u.ciclo_actual_id ?? null,
@@ -115,7 +115,9 @@ export async function login(req, res) {
       });
     }
 
-    const usuario = formatearUsuario(fila);
+    const modulosAsignados = await obtenerModulosAsignadosUsuario(fila.id, fila.rol);
+    const usuario = formatearUsuario(fila, modulosAsignados);
+    // Nunca incluir modulos_asignados en el JWT: la BD es siempre la fuente de verdad.
     const token = jwt.sign(
       { id: Number(fila.id), nick: usuario.nick, email: usuario.email, rol: usuario.rol },
       JWT_SECRET,
@@ -153,7 +155,9 @@ export async function yo(req, res) {
       });
     }
 
-    return res.json(formatearUsuario(resultado.rows[0]));
+    const fila = resultado.rows[0];
+    const modulosAsignados = await obtenerModulosAsignadosUsuario(fila.id, fila.rol);
+    return res.json(formatearUsuario(fila, modulosAsignados));
   } catch (err) {
     console.error('Error en yo:', err);
     return res.status(500).json({
