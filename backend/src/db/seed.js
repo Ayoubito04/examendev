@@ -9,6 +9,11 @@ import { sincronizarCertificaciones, sincronizarOpcionesDePregunta } from './see
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Por defecto el seed solo INSERTA lo que falta: no pisa lo que se edita desde el panel
+// (hoja de ruta, descripción, temas, enunciados y opciones). Con `npm run seed -- --sobrescribir`
+// vuelve a cargar el contenido de los bancos del repositorio encima del de la base de datos.
+const SOBRESCRIBIR_POR_ARGUMENTO = process.argv.includes('--sobrescribir');
+
 async function ensureDatabaseExists() {
   try {
     await pool.query('SELECT 1');
@@ -61,7 +66,7 @@ async function cargarDatosIniciales() {
   }
 }
 
-export async function seed({ cerrarPool = true } = {}) {
+export async function seed({ cerrarPool = true, sobrescribir = SOBRESCRIBIR_POR_ARGUMENTO } = {}) {
   try {
     await ensureDatabaseExists();
   } catch (err) {
@@ -78,7 +83,11 @@ export async function seed({ cerrarPool = true } = {}) {
   const client = await pool.connect();
 
   try {
-    console.log('Actualizando catálogo de temarios y preguntas en PostgreSQL (conservando progreso y visibilidad)...');
+    console.log(
+      sobrescribir
+        ? 'Sobrescribiendo el catálogo con los bancos del repositorio (se pierden los cambios hechos desde el panel en esos registros)...'
+        : 'Añadiendo al catálogo lo que falte, sin tocar lo editado desde el panel ni el progreso...'
+    );
     await client.query('BEGIN');
 
     // 1. Asegurar esquema de tablas
@@ -108,9 +117,8 @@ export async function seed({ cerrarPool = true } = {}) {
         `INSERT INTO modulos (id, nombre, descripcion, hoja_ruta_md, activo)
          VALUES ($1, $2, $3, $4, TRUE)
          ON CONFLICT (id) DO UPDATE SET
-           nombre = EXCLUDED.nombre,
-           descripcion = EXCLUDED.descripcion,
-           hoja_ruta_md = EXCLUDED.hoja_ruta_md`,
+           nombre = EXCLUDED.nombre
+           ${sobrescribir ? ', descripcion = EXCLUDED.descripcion, hoja_ruta_md = EXCLUDED.hoja_ruta_md' : ''}`,
         [m.id, m.nombre, m.descripcion, temariosMd[m.id] ?? null]
       );
 
@@ -127,13 +135,17 @@ export async function seed({ cerrarPool = true } = {}) {
       for (let idx = 0; idx < (m.temas ?? []).length; idx++) {
         const orden = idx + 1;
         const nombreTema = m.temas[idx];
-        const resTema = await client.query(
+        await client.query(
           `INSERT INTO temas (modulo_id, certificacion_id, orden, nombre)
            VALUES ($1, NULL, $2, $3)
            ON CONFLICT (modulo_id, orden) WHERE modulo_id IS NOT NULL
-           DO UPDATE SET nombre = EXCLUDED.nombre
-           RETURNING id`,
+           ${sobrescribir ? 'DO UPDATE SET nombre = EXCLUDED.nombre' : 'DO NOTHING'}`,
           [m.id, orden, nombreTema]
+        );
+        // El tema puede existir ya (renombrado por un profesor): se lee tal y como está en la BD.
+        const resTema = await client.query(
+          'SELECT id, nombre FROM temas WHERE modulo_id = $1 AND orden = $2',
+          [m.id, orden]
         );
         mapaTemasPorModulo[m.id].push({
           id: resTema.rows[0].id,
@@ -147,6 +159,7 @@ export async function seed({ cerrarPool = true } = {}) {
 
     // 4. Actualizar/Insertar Preguntas y Opciones de módulos (sin pisar 'activa' de preguntas ocultas)
     let totalPreguntas = 0;
+    let preguntasNuevas = 0;
     for (const [moduloId, listaPreguntas] of Object.entries(preguntasPorModulo)) {
       const temasDelModulo = mapaTemasPorModulo[moduloId];
       if (!temasDelModulo?.length) continue;
@@ -164,17 +177,22 @@ export async function seed({ cerrarPool = true } = {}) {
           if (encontrado) temaElegido = encontrado;
         }
 
-        await client.query(
+        const resPregunta = await client.query(
           `INSERT INTO preguntas (id, modulo_id, certificacion_id, tema_id, enunciado, codigo, explicacion, dificultad, activa)
            VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, TRUE)
-           ON CONFLICT (id) DO UPDATE SET
+           ON CONFLICT (id) ${
+             sobrescribir
+               ? `DO UPDATE SET
              modulo_id = EXCLUDED.modulo_id,
              certificacion_id = NULL,
              tema_id = EXCLUDED.tema_id,
              enunciado = EXCLUDED.enunciado,
              codigo = EXCLUDED.codigo,
              explicacion = EXCLUDED.explicacion,
-             dificultad = EXCLUDED.dificultad`,
+             dificultad = EXCLUDED.dificultad`
+               : 'DO NOTHING'
+           }
+           RETURNING (xmax = 0) AS nueva`,
           [
             p.id,
             moduloId,
@@ -186,17 +204,26 @@ export async function seed({ cerrarPool = true } = {}) {
           ]
         );
 
-        await sincronizarOpcionesDePregunta(client, p.id, p.opciones, p.correcta);
+        const esNueva = resPregunta.rows[0]?.nueva === true;
+        if (esNueva) preguntasNuevas++;
+        // Las opciones de una pregunta que ya existía no se tocan (el profesor puede haberlas editado).
+        if (esNueva || sobrescribir) {
+          await sincronizarOpcionesDePregunta(client, p.id, p.opciones, p.correcta);
+        }
         totalPreguntas++;
       }
     }
 
     // 5. Sincronizar certificaciones, sus temas, preguntas y secuencias
-    const resCerts = await sincronizarCertificaciones(client);
+    const resCerts = await sincronizarCertificaciones(client, { sobrescribir });
     console.log(`✔ ${resCerts.totalTemas} temas y ${resCerts.totalPreguntas} preguntas de certificaciones sincronizadas.`);
 
     await client.query('COMMIT');
-    console.log(`✔ ${totalPreguntas} preguntas de módulos sincronizadas sin borrar el progreso ni reactivar ocultas.`);
+    console.log(
+      sobrescribir
+        ? `✔ ${totalPreguntas} preguntas de módulos sobrescritas con los bancos (sin borrar el progreso ni reactivar ocultas).`
+        : `✔ ${preguntasNuevas} preguntas nuevas añadidas; las ${totalPreguntas - preguntasNuevas} que ya existían no se han tocado.`
+    );
     console.log('🎉 ¡Seed global de ExamenDev completado con éxito!');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

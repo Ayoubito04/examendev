@@ -11,7 +11,7 @@ export const actualizarPerfilSchema = z.object({
     .regex(/^[a-zA-Z0-9_.-]{3,30}$/, 'El nick no es válido.')
     .superRefine((nick, ctx) => {
       const infraccion = comprobarNick(nick);
-      if (infraccion) ctx.addIssue({ code: z.ZodIssueCode.custom, message: infraccion.mensaje });
+      if (infraccion) ctx.addIssue({ code: 'custom', message: infraccion.mensaje });
     })
     .optional(),
   avatar: z.string().max(255).optional().nullable(),

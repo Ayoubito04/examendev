@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
 const opcionSchema = z.object({
-  texto: z.string({ required_error: 'El texto de la opción es obligatorio' }).trim().min(1, 'La opción no puede estar vacía'),
+  texto: z.string({ error: 'El texto de la opción es obligatorio' }).trim().min(1, 'La opción no puede estar vacía'),
   es_correcta: z.boolean(),
 });
 
 const opcionEditarSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
-  texto: z.string({ required_error: 'El texto de la opción es obligatorio' }).trim().min(1, 'La opción no puede estar vacía'),
+  texto: z.string({ error: 'El texto de la opción es obligatorio' }).trim().min(1, 'La opción no puede estar vacía'),
   es_correcta: z.boolean(),
 });
 
@@ -16,13 +16,13 @@ export const crearPreguntaSchema = z
     modulo_id: z.string().trim().min(1).max(50).optional().nullable(),
     certificacion_id: z.string().trim().min(1).max(30).optional().nullable(),
     tema_id: z.coerce.number().int().positive('El tema_id debe ser un entero positivo'),
-    enunciado: z.string({ required_error: 'El enunciado es obligatorio' }).trim().min(5, 'El enunciado debe tener al menos 5 caracteres'),
+    enunciado: z.string({ error: 'El enunciado es obligatorio' }).trim().min(5, 'El enunciado debe tener al menos 5 caracteres'),
     codigo: z.string().trim().optional().nullable(),
     explicacion: z.string().trim().optional().nullable(),
     dificultad: z.enum(['facil', 'media', 'dificil']).default('media'),
     activa: z.boolean().default(true),
     opciones: z
-      .array(opcionSchema, { required_error: 'Las opciones son obligatorias' })
+      .array(opcionSchema, { error: 'Las opciones son obligatorias' })
       .min(2, 'Debe haber al menos 2 opciones')
       .max(6, 'No puede haber más de 6 opciones'),
   })
@@ -30,41 +30,48 @@ export const crearPreguntaSchema = z
     const correctas = data.opciones.filter((o) => o.es_correcta).length;
     if (correctas !== 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['opciones'],
         message: 'Debe haber exactamente una opción marcada como correcta.',
       });
     }
     if (data.modulo_id && data.certificacion_id) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['modulo_id'],
         message: 'Una pregunta no puede pertenecer a un módulo y a una certificación a la vez.',
       });
     }
   });
 
+// PATCH parcial: solo se cambian los campos enviados. Los que no llegan se conservan tal cual.
 export const editarPreguntaSchema = z
   .object({
     tema_id: z.coerce.number().int().positive('El tema_id debe ser un entero positivo').optional(),
-    enunciado: z.string({ required_error: 'El enunciado es obligatorio' }).trim().min(5, 'El enunciado debe tener al menos 5 caracteres'),
+    enunciado: z.string().trim().min(5, 'El enunciado debe tener al menos 5 caracteres').optional(),
     codigo: z.string().trim().optional().nullable(),
     explicacion: z.string().trim().optional().nullable(),
-    dificultad: z.enum(['facil', 'media', 'dificil']).default('media'),
+    dificultad: z.enum(['facil', 'media', 'dificil']).optional(),
     activa: z.boolean().optional(),
     opciones: z
-      .array(opcionEditarSchema, { required_error: 'Las opciones son obligatorias' })
+      .array(opcionEditarSchema)
       .min(2, 'Debe haber al menos 2 opciones')
-      .max(6, 'No puede haber más de 6 opciones'),
+      .max(6, 'No puede haber más de 6 opciones')
+      .optional(),
   })
   .superRefine((data, ctx) => {
-    const correctas = data.opciones.filter((o) => o.es_correcta).length;
-    if (correctas !== 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['opciones'],
-        message: 'Debe haber exactamente una opción marcada como correcta.',
-      });
+    if (Object.values(data).every((v) => v === undefined)) {
+      ctx.addIssue({ code: 'custom', message: 'No has enviado ningún campo para modificar.' });
+    }
+    if (data.opciones) {
+      const correctas = data.opciones.filter((o) => o.es_correcta).length;
+      if (correctas !== 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['opciones'],
+          message: 'Debe haber exactamente una opción marcada como correcta.',
+        });
+      }
     }
   });
 
@@ -96,7 +103,7 @@ export const listarUsuariosAdminSchema = z.object({
 
 export const cambiarNickUsuarioSchema = z.object({
   nick: z
-    .string({ required_error: 'El nick es obligatorio' })
+    .string({ error: 'El nick es obligatorio' })
     .trim()
     .min(3, 'El nick debe tener al menos 3 caracteres')
     .max(30, 'El nick no puede superar los 30 caracteres')
@@ -106,7 +113,7 @@ export const cambiarNickUsuarioSchema = z.object({
 export const asignarModulosSchema = z.object({
   modulos: z
     .array(z.string().trim().min(1, 'ID de módulo no válido').max(50), {
-      required_error: 'Debes enviar el array modulos',
+      error: 'Debes enviar el array modulos',
     })
     .max(50, 'No puedes asignar más de 50 módulos a la vez'),
 });
@@ -122,7 +129,7 @@ export const actualizarModuloSchema = z
 
 export const crearTemaSchema = z.object({
   nombre: z
-    .string({ required_error: 'El nombre del tema es obligatorio' })
+    .string({ error: 'El nombre del tema es obligatorio' })
     .trim()
     .min(2, 'El nombre del tema debe tener al menos 2 caracteres')
     .max(255, 'El nombre del tema no puede superar los 255 caracteres'),

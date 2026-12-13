@@ -113,13 +113,19 @@ async function run() {
       ['GET', '/admin/modulos'],
       ['GET', '/admin/usuarios'],
       ['GET', '/admin/auditoria'],
-      ['GET', '/studio/datos?tabla=usuarios'],
     ]) {
       const resp = await api(m, r, { token: normalToken });
       assert.equal(resp.status, 403, `Usuario normal debe recibir 403 en ${m} ${r}, obtuvo ${resp.status}`);
     }
+    // /studio no existe en producción (404); en desarrollo exige token de admin (401 sin token, 403 con usuario normal).
+    const studioNormal = await api('GET', '/studio/datos?tabla=usuarios', { token: normalToken });
     const studioSinToken = await api('GET', '/studio/datos?tabla=usuarios');
-    assert.equal(studioSinToken.status, 401, '/studio/datos sin token debe responder 401');
+    if (studioSinToken.status === 404) {
+      assert.equal(studioNormal.status, 404, '/studio debe estar desactivado del todo en producción');
+    } else {
+      assert.equal(studioNormal.status, 403, `Usuario normal debe recibir 403 en /studio/datos, obtuvo ${studioNormal.status}`);
+      assert.equal(studioSinToken.status, 401, '/studio/datos sin token debe responder 401');
+    }
     console.log('✔ [1] Usuario normal recibe 403 en /admin/* y /studio/datos está protegido');
 
     // 2. Subir a editor sin módulos -> comprobar ?sin_modulos=true y GET /admin/preguntas vacío

@@ -4,8 +4,8 @@ import { verificarToken, soloAdmin } from '../middlewares/auth.middleware.js';
 
 const router = Router();
 
-// Todas las rutas de Studio requieren sesión válida de administrador
-router.use(verificarToken, soloAdmin);
+// Studio solo existe fuera de producción (ver index.js). La página HTML se puede abrir,
+// pero los datos (/studio/datos) exigen un token de administrador.
 
 const TABLAS_PERMITIDAS = [
   'usuarios',

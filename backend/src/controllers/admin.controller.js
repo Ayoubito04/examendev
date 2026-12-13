@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import { pool, query } from '../db/pool.js';
 import { puedeGestionar, sinPermisoModulo } from '../middlewares/auth.middleware.js';
 
+// Los temas no pueden repetir orden dentro de un módulo (índice único idx_temas_modulo_orden).
+const ORDEN_REPETIDO = {
+  mensaje: 'Ya hay otro tema con ese número de orden en este módulo. Elige otro o reordena los temas.',
+  error: 'Orden de tema duplicado.',
+  campo: 'orden',
+};
+const esOrdenDuplicado = (err) => err?.code === '23505';
+
 function generarIdPregunta(prefijo) {
   const slug = String(prefijo || 'preg')
     .toLowerCase()
@@ -203,6 +211,7 @@ export async function crearTemaModulo(req, res) {
 
     return res.status(201).json({ ok: true, tema });
   } catch (err) {
+    if (esOrdenDuplicado(err)) return res.status(409).json(ORDEN_REPETIDO);
     console.error('Error en crearTemaModulo:', err);
     return res.status(500).json({ mensaje: 'Error al crear el tema.', error: 'Error al crear el tema.' });
   }
@@ -253,6 +262,7 @@ export async function actualizarTemaModulo(req, res) {
 
     return res.json({ ok: true, tema });
   } catch (err) {
+    if (esOrdenDuplicado(err)) return res.status(409).json(ORDEN_REPETIDO);
     console.error('Error en actualizarTemaModulo:', err);
     return res.status(500).json({ mensaje: 'Error al actualizar el tema.', error: 'Error al actualizar el tema.' });
   }
@@ -280,6 +290,16 @@ export async function reordenarTemasModulo(req, res) {
       });
     }
 
+    const ordenesNuevos = temas.map((t) => t.orden);
+    if (new Set(ordenesNuevos).size !== ordenesNuevos.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ ...ORDEN_REPETIDO, mensaje: 'Has repetido el mismo número de orden en dos temas.' });
+    }
+
+    // Fase 1: aparcar los temas implicados en órdenes negativos (únicos) para poder intercambiarlos.
+    await client.query('UPDATE temas SET orden = -id WHERE modulo_id = $1 AND id = ANY($2::int[])', [moduloId, ids]);
+
+    // Fase 2: poner el orden definitivo.
     for (const t of temas) {
       if (t.nombre !== undefined) {
         await client.query(
@@ -312,6 +332,7 @@ export async function reordenarTemasModulo(req, res) {
     return res.json({ ok: true, temas: resActualizados.rows });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (esOrdenDuplicado(err)) return res.status(409).json(ORDEN_REPETIDO);
     console.error('Error en reordenarTemasModulo:', err);
     return res.status(500).json({ mensaje: 'Error al reordenar los temas.', error: 'Error al reordenar los temas.' });
   } finally {
@@ -620,7 +641,8 @@ export async function editarPregunta(req, res) {
   const client = await pool.connect();
   try {
     const preguntaActual = req.pregunta;
-    const { tema_id, enunciado, codigo, explicacion, dificultad, activa, opciones } = req.body;
+    const { tema_id, opciones } = req.body;
+    const enviado = (campo) => Object.prototype.hasOwnProperty.call(req.body, campo) && req.body[campo] !== undefined;
 
     const temaFinalId = tema_id ?? preguntaActual.tema_id;
     const resTema = await client.query('SELECT id, modulo_id, certificacion_id, nombre FROM temas WHERE id = $1', [temaFinalId]);
@@ -639,26 +661,50 @@ export async function editarPregunta(req, res) {
 
     await client.query('BEGIN');
 
+    // Solo se actualizan las columnas que vienen en el cuerpo (PATCH parcial).
+    const sets = [];
+    const valores = [];
+    const poner = (columna, valor) => {
+      valores.push(valor);
+      sets.push(`${columna} = $${valores.length}`);
+    };
+    if (enviado('tema_id')) poner('tema_id', temaFinalId);
+    if (enviado('enunciado')) poner('enunciado', req.body.enunciado);
+    if (enviado('codigo')) poner('codigo', req.body.codigo || null);
+    if (enviado('explicacion')) poner('explicacion', req.body.explicacion || null);
+    if (enviado('dificultad')) poner('dificultad', req.body.dificultad);
+    if (enviado('activa')) poner('activa', req.body.activa);
+
+    valores.push(preguntaActual.id);
     const resPreg = await client.query(
-      `UPDATE preguntas
-       SET tema_id = $1,
-           enunciado = $2,
-           codigo = $3,
-           explicacion = $4,
-           dificultad = $5,
-           activa = COALESCE($6, activa)
-       WHERE id = $7
-       RETURNING id, modulo_id, certificacion_id, tema_id, enunciado, codigo, explicacion, dificultad, activa`,
-      [
-        temaFinalId,
-        enunciado,
-        codigo !== undefined ? (codigo || null) : null,
-        explicacion !== undefined ? (explicacion || null) : null,
-        dificultad,
-        activa ?? null,
-        preguntaActual.id,
-      ]
+      sets.length > 0
+        ? `UPDATE preguntas SET ${sets.join(', ')} WHERE id = $${valores.length}
+           RETURNING id, modulo_id, certificacion_id, tema_id, enunciado, codigo, explicacion, dificultad, activa`
+        : `SELECT id, modulo_id, certificacion_id, tema_id, enunciado, codigo, explicacion, dificultad, activa
+           FROM preguntas WHERE id = $${valores.length}`,
+      valores
     );
+
+    if (!opciones) {
+      const resOps = await client.query(
+        'SELECT id, texto, es_correcta FROM opciones WHERE pregunta_id = $1 ORDER BY id ASC',
+        [preguntaActual.id]
+      );
+      await registrarAuditoria(client, {
+        usuarioId: req.usuario.id,
+        accion: 'editar_pregunta',
+        entidad: 'pregunta',
+        entidadId: preguntaActual.id,
+        moduloId: preguntaActual.modulo_id,
+        detalles: { campos: Object.keys(req.body) },
+      });
+      await client.query('COMMIT');
+      return res.json({
+        ok: true,
+        mensaje: 'Pregunta actualizada correctamente.',
+        pregunta: { ...resPreg.rows[0], tema_nombre: tema.nombre, opciones: resOps.rows },
+      });
+    }
 
     // Actualizar opciones existentes por ID (o por posición si no vienen IDs) para no romper respuestas.opcion_id
     const resExistentes = await client.query(
@@ -719,7 +765,7 @@ export async function editarPregunta(req, res) {
       entidad: 'pregunta',
       entidadId: preguntaActual.id,
       moduloId: preguntaActual.modulo_id,
-      detalles: { tema_id: temaFinalId, opciones_borradas: idsABorrar.length },
+      detalles: { campos: Object.keys(req.body), opciones_borradas: idsABorrar.length },
     });
 
     await client.query('COMMIT');

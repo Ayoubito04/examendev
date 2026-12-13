@@ -11,6 +11,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const SECRETOS_INSEGUROS = new Set([
   'examendev_clave_secreta_super_segura_2026',
   'cambia_esta_clave_secreta',
+  'genera_una_clave_aleatoria_larga_de_al_menos_32_caracteres',
   'secret',
   'jwt_secret',
 ]);

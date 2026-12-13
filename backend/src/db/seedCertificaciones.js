@@ -38,10 +38,10 @@ export async function sincronizarOpcionesDePregunta(client, preguntaId, textosOp
 }
 
 /**
- * Inserta o actualiza certificaciones, sus temas, preguntas y opciones
- * sin alterar el estado activo/activa ni el progreso de usuarios.
+ * Inserta certificaciones, sus temas, preguntas y opciones sin alterar el estado activo/activa
+ * ni el progreso. Con sobrescribir = true también actualiza los registros que ya existían.
  */
-export async function sincronizarCertificaciones(client) {
+export async function sincronizarCertificaciones(client, { sobrescribir = false } = {}) {
   for (const cert of CERTIFICACIONES_INICIALES) {
     await client.query(
       `INSERT INTO certificaciones (id, codigo_examen, nombre, proveedor, nivel, tiempo_minutos, nota_aprobado, descripcion, activo)
@@ -85,7 +85,9 @@ export async function sincronizarCertificaciones(client) {
 
       if (existente.rowCount > 0) {
         const temaId = existente.rows[0].id;
-        await client.query('UPDATE temas SET nombre = $1 WHERE id = $2', [nombre, temaId]);
+        if (sobrescribir) {
+          await client.query('UPDATE temas SET nombre = $1 WHERE id = $2', [nombre, temaId]);
+        }
         mapaTemaPorOrden[orden] = temaId;
       } else {
         const insertado = await client.query(
@@ -101,21 +103,29 @@ export async function sincronizarCertificaciones(client) {
 
     for (const p of preguntas) {
       const temaId = mapaTemaPorOrden[p.temaOrden] ?? Object.values(mapaTemaPorOrden)[0];
-      await client.query(
+      const resPregunta = await client.query(
         `INSERT INTO preguntas (id, modulo_id, certificacion_id, tema_id, enunciado, codigo, explicacion, dificultad, activa)
          VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, TRUE)
-         ON CONFLICT (id) DO UPDATE SET
+         ON CONFLICT (id) ${
+           sobrescribir
+             ? `DO UPDATE SET
            modulo_id = NULL,
            certificacion_id = EXCLUDED.certificacion_id,
            tema_id = EXCLUDED.tema_id,
            enunciado = EXCLUDED.enunciado,
            codigo = EXCLUDED.codigo,
            explicacion = EXCLUDED.explicacion,
-           dificultad = EXCLUDED.dificultad`,
+           dificultad = EXCLUDED.dificultad`
+             : 'DO NOTHING'
+         }
+         RETURNING (xmax = 0) AS nueva`,
         [p.id, certificacionId, temaId, p.enunciado, p.codigo ?? null, p.explicacion ?? null, p.dificultad ?? 'media']
       );
 
-      await sincronizarOpcionesDePregunta(client, p.id, p.opciones, p.correcta);
+      // Las opciones de una pregunta existente no se tocan salvo que se pida sobrescribir.
+      if (resPregunta.rows[0]?.nueva === true || sobrescribir) {
+        await sincronizarOpcionesDePregunta(client, p.id, p.opciones, p.correcta);
+      }
       totalPreguntas++;
     }
   }
