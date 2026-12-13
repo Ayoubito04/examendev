@@ -2,18 +2,25 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { query } from '../db/pool.js';
+import { JWT_SECRET } from '../config/env.js';
+import {
+  correoConfigurado,
+  enviarCorreoRecuperacion,
+  obtenerUrlFrontend,
+} from '../services/email.service.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'examendev_clave_secreta_super_segura_2026';
+function hashTokenRecuperacion(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+import { obtenerModulosAsignadosUsuario } from '../middlewares/auth.middleware.js';
 
-// Tokens de recuperación temporales en memoria (caducan a los 30 min)
-const tokensRecuperacion = new Map();
-
-export function formatearUsuario(u) {
+export function formatearUsuario(u, modulosAsignados = []) {
   return {
     id: String(u.id),
     nick: u.nick,
     email: u.email,
     rol: u.rol || 'usuario',
+    modulos_asignados: Array.isArray(modulosAsignados) ? modulosAsignados : [],
     avatar: u.avatar_url || 'zorro',
     avatar_url: u.avatar_url || 'zorro',
     ciclo_actual_id: u.ciclo_actual_id ?? null,
@@ -115,7 +122,9 @@ export async function login(req, res) {
       });
     }
 
-    const usuario = formatearUsuario(fila);
+    const modulosAsignados = await obtenerModulosAsignadosUsuario(fila.id, fila.rol);
+    const usuario = formatearUsuario(fila, modulosAsignados);
+    // Nunca incluir modulos_asignados en el JWT: la BD es siempre la fuente de verdad.
     const token = jwt.sign(
       { id: Number(fila.id), nick: usuario.nick, email: usuario.email, rol: usuario.rol },
       JWT_SECRET,
@@ -153,7 +162,9 @@ export async function yo(req, res) {
       });
     }
 
-    return res.json(formatearUsuario(resultado.rows[0]));
+    const fila = resultado.rows[0];
+    const modulosAsignados = await obtenerModulosAsignadosUsuario(fila.id, fila.rol);
+    return res.json(formatearUsuario(fila, modulosAsignados));
   } catch (err) {
     console.error('Error en yo:', err);
     return res.status(500).json({
@@ -164,27 +175,51 @@ export async function yo(req, res) {
 }
 
 export async function solicitarRecuperacion(req, res) {
+  if (!correoConfigurado()) {
+    return res.status(503).json({
+      mensaje: 'La recuperación de contraseña por correo no está activada en este momento.',
+      error: 'Servicio de correo no configurado.',
+    });
+  }
+
   try {
     const { email } = req.body;
+    const emailNorm = email.trim().toLowerCase();
+    const mensajeGenerico =
+      'Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.';
+
     const resultado = await query(
-      'SELECT id FROM usuarios WHERE LOWER(email) = LOWER($1)',
-      [email.trim()]
+      'SELECT id, email FROM usuarios WHERE LOWER(email) = $1',
+      [emailNorm]
     );
 
     if (resultado.rowCount === 0) {
-      return res.json({ enviado: true });
+      return res.json({ enviado: true, mensaje: mensajeGenerico });
     }
 
-    const token = crypto.randomBytes(24).toString('hex');
-    tokensRecuperacion.set(token, {
-      usuarioId: resultado.rows[0].id,
-      expira: Date.now() + 30 * 60 * 1000,
-    });
+    const usuario = resultado.rows[0];
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashTokenRecuperacion(token);
 
-    return res.json({
-      enviado: true,
-      enlaceDemo: `/restablecer?token=${token}`,
-    });
+    // Limpiar tokens previos del usuario y guardar el nuevo en PostgreSQL (caduca en 30 min)
+    await query('DELETE FROM tokens_recuperacion WHERE usuario_id = $1 OR expira_en < NOW()', [
+      usuario.id,
+    ]);
+    await query(
+      `INSERT INTO tokens_recuperacion (usuario_id, token_hash, expira_en)
+       VALUES ($1, $2, NOW() + INTERVAL '30 minutes')`,
+      [usuario.id, tokenHash]
+    );
+
+    const enlace = `${obtenerUrlFrontend()}/restablecer?token=${token}`;
+    try {
+      await enviarCorreoRecuperacion({ para: usuario.email, enlace });
+    } catch (errCorreo) {
+      await query('DELETE FROM tokens_recuperacion WHERE token_hash = $1', [tokenHash]);
+      throw errCorreo;
+    }
+
+    return res.json({ enviado: true, mensaje: mensajeGenerico });
   } catch (err) {
     console.error('Error en solicitarRecuperacion:', err);
     return res.status(500).json({
@@ -197,22 +232,36 @@ export async function solicitarRecuperacion(req, res) {
 export async function restablecerPassword(req, res) {
   try {
     const { token, password } = req.body;
-    const solicitud = tokensRecuperacion.get(token);
+    const tokenHash = hashTokenRecuperacion(token);
 
-    if (!solicitud || solicitud.expira < Date.now()) {
-      tokensRecuperacion.delete(token);
+    const resToken = await query(
+      `SELECT id, usuario_id
+       FROM tokens_recuperacion
+       WHERE token_hash = $1
+         AND usado = FALSE
+         AND expira_en > NOW()
+       LIMIT 1`,
+      [tokenHash]
+    );
+
+    if (resToken.rowCount === 0) {
       return res.status(400).json({
         mensaje: 'El enlace no es válido o ha caducado. Solicita uno nuevo.',
         error: 'El enlace no es válido o ha caducado. Solicita uno nuevo.',
       });
     }
 
+    const { id: tokenId, usuario_id: usuarioId } = resToken.rows[0];
     const password_hash = await bcrypt.hash(password, 10);
+
     await query('UPDATE usuarios SET password_hash = $1 WHERE id = $2', [
       password_hash,
-      solicitud.usuarioId,
+      usuarioId,
     ]);
-    tokensRecuperacion.delete(token);
+    await query(
+      'UPDATE tokens_recuperacion SET usado = TRUE WHERE id = $1 OR usuario_id = $2',
+      [tokenId, usuarioId]
+    );
 
     return res.json({ ok: true });
   } catch (err) {

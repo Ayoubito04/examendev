@@ -4,6 +4,7 @@ import Campo from '../../components/Campo.jsx';
 import { Spinner } from '../../components/estados/Estados.jsx';
 import { authApi } from '../../api/auth.js';
 import { validarEmail } from '../../utils/validacion.js';
+import { SITE } from '../../config.js';
 
 export default function Recuperar() {
   const [email, setEmail] = useState('');
@@ -22,7 +23,11 @@ export default function Recuperar() {
     try {
       setResultado(await authApi.solicitarRecuperacion({ email: email.trim() }));
     } catch (er) {
-      setErrorGeneral(er.message);
+      setErrorGeneral(
+        er.status === 503
+          ? `La recuperación por correo todavía no está disponible. Escríbenos a ${SITE.email} desde el correo de tu cuenta y te ayudamos.`
+          : er.message
+      );
     } finally {
       setEnviando(false);
     }

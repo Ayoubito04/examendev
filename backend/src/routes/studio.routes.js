@@ -1,10 +1,16 @@
 import { Router } from 'express';
 import { query } from '../db/pool.js';
+import { verificarToken, soloAdmin } from '../middlewares/auth.middleware.js';
 
 const router = Router();
 
+// Studio solo existe fuera de producción (ver index.js). La página HTML se puede abrir,
+// pero los datos (/studio/datos) exigen un token de administrador.
+
 const TABLAS_PERMITIDAS = [
   'usuarios',
+  'editor_modulos',
+  'auditoria_admin',
   'partidas',
   'respuestas',
   'ranking',
@@ -17,8 +23,8 @@ const TABLAS_PERMITIDAS = [
   'certificaciones',
 ];
 
-// GET /studio/datos -> Devuelve contadores de todas las tablas y las filas de la tabla seleccionada en tiempo real
-router.get('/datos', async (req, res) => {
+// GET /studio/datos -> Protegido: solo administradores autenticados con Bearer JWT
+router.get('/datos', verificarToken, soloAdmin, async (req, res) => {
   try {
     const tabla = TABLAS_PERMITIDAS.includes(req.query.tabla) ? req.query.tabla : 'partidas';
     const limite = Math.min(Math.max(Number(req.query.limite) || 100, 10), 500);
@@ -27,6 +33,8 @@ router.get('/datos', async (req, res) => {
     const resContadores = await query(`
       SELECT
         (SELECT COUNT(*)::int FROM usuarios) AS usuarios,
+        (SELECT COUNT(*)::int FROM editor_modulos) AS editor_modulos,
+        (SELECT COUNT(*)::int FROM auditoria_admin) AS auditoria_admin,
         (SELECT COUNT(*)::int FROM partidas) AS partidas,
         (SELECT COUNT(*)::int FROM respuestas) AS respuestas,
         (SELECT COUNT(*)::int FROM ranking) AS ranking,
@@ -311,6 +319,7 @@ router.get('/', (_req, res) => {
       <h1>ExamenDev DB Studio · PostgreSQL en Tiempo Real</h1>
     </div>
     <div class="controls">
+      <input type="password" id="tokenInput" placeholder="Token Bearer (admin)..." style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 12px;font-size:0.875rem;width:210px;" />
       <input type="search" id="buscador" placeholder="Buscar en preguntas (id, módulo, texto)..." />
       <label>
         <input type="checkbox" id="autoRefresh" checked />
@@ -336,6 +345,8 @@ router.get('/', (_req, res) => {
   <script>
     const TABLAS = [
       { id: 'usuarios', nombre: '👤 usuarios' },
+      { id: 'editor_modulos', nombre: '🧑‍🏫 editor_modulos' },
+      { id: 'auditoria_admin', nombre: '📝 auditoria_admin' },
       { id: 'partidas', nombre: '🎮 partidas (tests/trivia)' },
       { id: 'respuestas', nombre: '✅ respuestas (por pregunta)' },
       { id: 'ranking', nombre: '🏆 ranking' },
@@ -354,6 +365,13 @@ router.get('/', (_req, res) => {
     const estadoEl = document.getElementById('estadoActualizacion');
     const buscadorEl = document.getElementById('buscador');
     const autoRefreshEl = document.getElementById('autoRefresh');
+    const tokenInputEl = document.getElementById('tokenInput');
+
+    tokenInputEl.value = sessionStorage.getItem('examendev_studio_token') || localStorage.getItem('examendev_token') || '';
+    tokenInputEl.addEventListener('change', () => {
+      sessionStorage.setItem('examendev_studio_token', tokenInputEl.value.trim());
+      cargarDatos();
+    });
 
     function renderizarMenu(contadores = {}) {
       listaTablasEl.innerHTML = TABLAS.map(t => {
@@ -386,9 +404,22 @@ router.get('/', (_req, res) => {
 
     async function cargarDatos() {
       try {
+        const token = tokenInputEl.value.trim();
+        if (!token) {
+          estadoEl.textContent = 'Introduce un token JWT de administrador para ver los datos.';
+          contenedorTablaEl.innerHTML = '<div class="empty">Acceso restringido a administradores. Pega tu token JWT en el campo superior.</div>';
+          return;
+        }
         const q = encodeURIComponent(buscadorEl.value || '');
-        const res = await fetch('/studio/datos?tabla=' + tablaActual + '&q=' + q);
+        const res = await fetch('/studio/datos?tabla=' + tablaActual + '&q=' + q, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
         const datos = await res.json();
+        if (!res.ok) {
+          estadoEl.textContent = 'Acceso denegado (' + res.status + '): ' + (datos.mensaje || datos.error || 'Sin permisos');
+          contenedorTablaEl.innerHTML = '<div class="empty">' + (datos.mensaje || 'No autorizado. Se requiere token de administrador.') + '</div>';
+          return;
+        }
         renderizarMenu(datos.contadores);
         tituloTablaEl.textContent = 'Tabla: ' + datos.tabla + ' (' + (datos.filas?.length ?? 0) + ' filas mostradas)';
         estadoEl.textContent = 'Última sincronización: ' + new Date(datos.timestamp).toLocaleTimeString('es-ES');

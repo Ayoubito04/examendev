@@ -41,7 +41,8 @@ function calcularRanking(db, { tipo, moduloId, ciclo, limite = 50 }) {
 }
 
 const mock = {
-  async enviarPartida({ moduloId, puntos, aciertos, total, rachaMax, segundos }) {
+  // En modo demostración no hay servidor que corrija: se guarda el resumen calculado en el navegador.
+  async enviarPartida({ moduloId }, { puntos, aciertos, total, rachaMax, segundos } = {}) {
     await esperar();
     const db = leerDb();
     const usuario = usuarioDeToken(db, leerSesion()?.token);
@@ -60,6 +61,7 @@ const mock = {
 };
 
 const real = {
+  // Solo se envían las respuestas; el servidor ignora cualquier puntuación que mande el navegador.
   enviarPartida: (datos) => http('/puntuaciones', { metodo: 'POST', cuerpo: datos }),
   ranking: ({ tipo, moduloId, ciclo, limite = 50 }) => {
     const q = new URLSearchParams({ tipo, limite: String(limite) });

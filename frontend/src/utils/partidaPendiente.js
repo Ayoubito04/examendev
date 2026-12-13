@@ -3,32 +3,39 @@ import { puntuacionesApi } from '../api/puntuaciones.js';
 
 const CLAVE = 'examendev:partida-pendiente';
 
-export function guardarPartidaPendiente(partida) {
+// partida: { moduloId, respuestas: [{ pregunta_id, opcion_texto, tiempo_segundos }] }
+// resumen: cálculo local (solo lo usa el modo demostración).
+export function guardarPartidaPendiente(partida, resumen) {
   try {
-    sessionStorage.setItem(CLAVE, JSON.stringify(partida));
+    sessionStorage.setItem(CLAVE, JSON.stringify({ version: 2, partida, resumen }));
   } catch {
     // sin almacenamiento de sesión: la partida no se podrá recuperar
   }
 }
 
-export function hayPartidaPendiente() {
+function leerPendiente() {
   try {
-    return Boolean(sessionStorage.getItem(CLAVE));
+    const guardada = JSON.parse(sessionStorage.getItem(CLAVE));
+    // Las partidas guardadas con el formato anterior ya no las acepta el servidor: se descartan.
+    if (guardada?.version !== 2 || !Array.isArray(guardada.partida?.respuestas)) {
+      sessionStorage.removeItem(CLAVE);
+      return null;
+    }
+    return guardada;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function hayPartidaPendiente() {
+  return Boolean(leerPendiente());
 }
 
 // Envía la partida pendiente (si la hay). Devuelve la respuesta de la API o null.
 export async function enviarPartidaPendiente() {
-  let partida = null;
-  try {
-    partida = JSON.parse(sessionStorage.getItem(CLAVE));
-  } catch {
-    return null;
-  }
-  if (!partida) return null;
-  const respuesta = await puntuacionesApi.enviarPartida(partida);
+  const guardada = leerPendiente();
+  if (!guardada) return null;
+  const respuesta = await puntuacionesApi.enviarPartida(guardada.partida, guardada.resumen);
   try {
     sessionStorage.removeItem(CLAVE);
   } catch {
