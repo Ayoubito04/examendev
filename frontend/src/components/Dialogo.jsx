@@ -2,7 +2,8 @@ import { useEffect, useId, useRef } from 'react';
 
 // Ventana modal accesible basada en <dialog>: atrapa el foco, se cierra con Esc y devuelve el foco al cerrar.
 // Se usa para confirmar acciones destructivas y para pedir un dato (p. ej. un nick nuevo).
-export default function Dialogo({ abierto, titulo, children, onCerrar, acciones, peligro = false }) {
+// ancho: para contenidos amplios, como el selector de módulos.
+export default function Dialogo({ abierto, titulo, children, onCerrar, acciones, peligro = false, ancho = false }) {
   const ref = useRef(null);
   const idTitulo = useId();
 
@@ -16,7 +17,7 @@ export default function Dialogo({ abierto, titulo, children, onCerrar, acciones,
   return (
     <dialog
       ref={ref}
-      className={`dialogo ${peligro ? 'dialogo--peligro' : ''}`}
+      className={`dialogo ${peligro ? 'dialogo--peligro' : ''} ${ancho ? 'dialogo--ancho' : ''}`}
       aria-labelledby={idTitulo}
       onCancel={(e) => {
         e.preventDefault();
