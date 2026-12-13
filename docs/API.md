@@ -157,6 +157,8 @@ Forma de `ModuloPanel` (en `GET /admin/mis-modulos`):
 | POST | `/admin/modulos/:id/temas` | editor del módulo, admin | `{ nombre: string, orden?: number }` | `201 { ok: true, tema }` |
 | PATCH | `/admin/modulos/:id/temas` | editor del módulo, admin | `{ temas: [{ id: number, orden: number, nombre?: string }] }` | `200 { ok: true, temas }` |
 | PATCH | `/admin/modulos/:id/temas/:temaId` | editor del módulo, admin | `{ nombre?: string, orden?: number }` | `200 { ok: true, tema }` |
+
+Dos temas del mismo módulo no pueden tener el mismo `orden`. Para intercambiarlos, envía los dos en `PATCH /admin/modulos/:id/temas`. Un orden ya ocupado (al crear, al cambiar uno o repetido en la lista) responde `409 { mensaje, error, campo: "orden" }`.
 | DELETE | `/admin/modulos/:id/temas/:temaId` | editor del módulo, admin | — | `200 { ok: true, id, mensaje }` o `409` si tiene preguntas |
 | GET | `/admin/modulos/:id/estadisticas` | editor del módulo, admin | — | `200 { modulo_id, nombre, resumen, por_tema, preguntas_mas_falladas }` |
 
@@ -212,6 +214,7 @@ Forma de `GET /admin/modulos/:id/estadisticas`:
 
 Notas importantes:
 - Un editor sin módulos asignados recibe `{ preguntas: [], total: 0, pagina, limite, paginas: 1 }` en `GET /admin/preguntas`.
+- `PATCH /admin/preguntas/:id` es **parcial**: solo cambia los campos que envías (`tema_id`, `enunciado`, `codigo`, `explicacion`, `dificultad`, `activa`, `opciones`). Los que no envías se conservan; para borrar el código o la explicación, envíalos como `null`. Un cuerpo vacío responde `400`.
 - Al editar una pregunta (`PATCH /admin/preguntas/:id`), envía el `id` de cada opción existente dentro de `opciones` para que se actualicen in-place y se conserve el histórico `respuestas.opcion_id`.
 - Las opciones deben tener entre 2 y 6 elementos con exactamente una `es_correcta: true`.
 

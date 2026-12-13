@@ -87,7 +87,9 @@ frontend/src/
 
 La web lee las preguntas de PostgreSQL (`GET /api/catalogo-completo`): lo más cómodo es crearlas, ocultarlas o borrarlas desde el **panel de gestión** (`/panel`, roles editor y admin), y los tests lo reflejan al momento.
 
-Los bancos de `frontend/src/data/preguntas/` son solo el **contenido inicial** con el que el backend siembra la base de datos (`npm run seed`); la app no los incluye en su JavaScript. Cada banco es un array en `frontend/src/data/preguntas/<modulo>.js`:
+Los bancos de `frontend/src/data/preguntas/` son solo el **contenido inicial** con el que el backend siembra la base de datos (`npm run seed`); la app no los incluye en su JavaScript.
+
+`npm run seed` solo **añade** lo que falta: no toca los módulos, temas, preguntas ni opciones que ya existen, para no pisar lo que los profesores editan desde el panel. Si quieres volver a cargar a propósito el contenido de los bancos encima de la base de datos (por ejemplo, antes del lanzamiento), usa `npm run seed -- --sobrescribir`; se perderán los cambios hechos desde el panel en esos registros. Cada banco es un array en `frontend/src/data/preguntas/<modulo>.js`:
 
 ```js
 {
