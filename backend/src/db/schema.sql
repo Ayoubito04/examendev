@@ -159,3 +159,27 @@ CREATE TABLE IF NOT EXISTS tokens_recuperacion (
     usado BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 13. TABLA DE ASIGNACIÓN DE MÓDULOS A EDITORES (PROFESORES)
+CREATE TABLE IF NOT EXISTS editor_modulos (
+    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    modulo_id VARCHAR(50) NOT NULL REFERENCES modulos(id) ON DELETE CASCADE,
+    asignado_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (usuario_id, modulo_id)
+);
+CREATE INDEX IF NOT EXISTS idx_editor_modulos_modulo ON editor_modulos(modulo_id);
+
+-- 14. TABLA DE AUDITORÍA DEL PANEL (QUIÉN CAMBIÓ QUÉ Y CUÁNDO)
+CREATE TABLE IF NOT EXISTS auditoria_admin (
+    id SERIAL PRIMARY KEY,
+    usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL,
+    accion VARCHAR(60) NOT NULL,
+    entidad VARCHAR(40) NOT NULL,
+    entidad_id VARCHAR(80),
+    modulo_id VARCHAR(50),
+    detalles JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_auditoria_admin_created ON auditoria_admin(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_auditoria_admin_modulo ON auditoria_admin(modulo_id);

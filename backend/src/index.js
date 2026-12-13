@@ -15,6 +15,7 @@ import { asegurarBaseDeDatosLista } from './db/init.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const ES_PRODUCCION = process.env.NODE_ENV === 'production';
 
 // Confianza en el primer proxy inverso (Render, Railway, Nginx...) para rate limiting por IP real
 app.set('trust proxy', 1);
@@ -54,14 +55,14 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', servicio: 'ExamenDev API' });
 });
 
-// Rutas del Contrato entre Backend y Frontend (según PDF Página 3)
+// Rutas del Contrato entre Backend y Frontend
 // Se exponen tanto en la raíz (/ranking, /stats/temas, /respuestas, /perfil) como bajo /api/...
 const apiRouter = express.Router();
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/', perfilRoutes);
 apiRouter.use('/stats', statsRoutes);
 apiRouter.use('/ranking', rankingRoutes);
-if (process.env.NODE_ENV !== 'production') {
+if (!ES_PRODUCCION) {
   apiRouter.use('/studio', studioRoutes);
 }
 apiRouter.use('/admin', adminRoutes);
@@ -70,6 +71,15 @@ apiRouter.use('/', partidasRoutes);
 
 app.use('/', apiRouter);
 app.use('/api', apiRouter);
+
+// Manejador de errores global para middlewares async (next(err))
+app.use((err, _req, res, _next) => {
+  console.error('Error no controlado en Express:', err);
+  return res.status(500).json({
+    mensaje: 'Error interno del servidor.',
+    error: 'Error interno del servidor.',
+  });
+});
 
 app.listen(PORT, async () => {
   console.log(`🚀 Servidor Backend de ExamenDev escuchando en http://localhost:${PORT}`);

@@ -13,6 +13,16 @@ async function resolverUsuarioEnBd(payload) {
   return resId.rowCount > 0 ? resId.rows[0] : null;
 }
 
+// Devuelve el array de modulo_id asignados a un usuario (solo para rol 'editor'; [] para el resto).
+export async function obtenerModulosAsignadosUsuario(usuarioId, rol) {
+  if (rol !== 'editor') return [];
+  const r = await query(
+    'SELECT modulo_id FROM editor_modulos WHERE usuario_id = $1 ORDER BY modulo_id ASC',
+    [usuarioId]
+  );
+  return r.rows.map((x) => x.modulo_id);
+}
+
 // Middleware obligatorio para rutas privadas (ej. GET /perfil, POST /puntuaciones, GET /ranking)
 export async function verificarToken(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -110,3 +120,76 @@ export function requerirRol(...rolesPermitidos) {
 
 export const soloAdmin = requerirRol('admin');
 export const soloEditorOAdmin = requerirRol('editor', 'admin');
+
+// Carga en req.modulosAsignados los módulos asignados al editor desde BD (siempre la fuente de verdad).
+// Para el admin vale null (= acceso a todos los módulos y certificaciones).
+export async function cargarModulosAsignados(req, _res, next) {
+  try {
+    if (req.usuario.rol === 'admin') {
+      req.modulosAsignados = null;
+      return next();
+    }
+    const r = await query(
+      'SELECT modulo_id FROM editor_modulos WHERE usuario_id = $1 ORDER BY modulo_id ASC',
+      [req.usuario.id]
+    );
+    req.modulosAsignados = r.rows.map((x) => x.modulo_id);
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export const puedeGestionar = (req, moduloId) =>
+  req.modulosAsignados === null ||
+  (Boolean(moduloId) && req.modulosAsignados.includes(moduloId));
+
+export const sinPermisoModulo = (res) =>
+  res.status(403).json({
+    mensaje: 'Este módulo no está asignado a tu cuenta.',
+    error: 'Módulo fuera de tus asignaciones.',
+  });
+
+// Para rutas /preguntas/:id: localiza la pregunta y comprueba que el editor tiene permiso sobre su módulo.
+export async function cargarPregunta(req, res, next) {
+  try {
+    const id = req.params.id?.trim();
+    if (!id) {
+      return res.status(400).json({ mensaje: 'ID de pregunta no válido.', error: 'ID de pregunta no válido.' });
+    }
+    const r = await query(
+      'SELECT id, modulo_id, certificacion_id, tema_id FROM preguntas WHERE id = $1',
+      [id]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ mensaje: 'Pregunta no encontrada.', error: 'Pregunta no encontrada.' });
+    }
+    if (!puedeGestionar(req, r.rows[0].modulo_id)) return sinPermisoModulo(res);
+    req.pregunta = r.rows[0];
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Para rutas /modulos/:id (y subrutas /temas, /estadisticas): comprueba que el módulo existe y pertenece al editor.
+export async function cargarModulo(req, res, next) {
+  try {
+    const moduloId = req.params.id?.trim();
+    if (!moduloId) {
+      return res.status(400).json({ mensaje: 'ID de módulo no válido.', error: 'ID de módulo no válido.' });
+    }
+    const r = await query(
+      'SELECT id, nombre, descripcion, hoja_ruta_md, activo FROM modulos WHERE id = $1',
+      [moduloId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ mensaje: 'Módulo no encontrado.', error: 'Módulo no encontrado.' });
+    }
+    if (!puedeGestionar(req, moduloId)) return sinPermisoModulo(res);
+    req.modulo = r.rows[0];
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
