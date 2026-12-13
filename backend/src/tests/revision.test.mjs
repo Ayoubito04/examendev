@@ -20,7 +20,7 @@ const __dirname = path.dirname(__filename);
 const BACKEND = path.resolve(__dirname, '../..');
 dotenv.config({ path: path.join(BACKEND, '.env') });
 
-const BASE_URL = process.env.TEST_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
+const BASE_URL = process.env.TEST_BASE_URL || `http://127.0.0.1:${process.env.PORT || 3000}`;
 
 async function api(method, ruta, { token, body, headers = {} } = {}) {
   const h = { 'Content-Type': 'application/json', ...headers };
