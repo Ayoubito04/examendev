@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Dialogo from '../../components/Dialogo.jsx';
 import { EstadoError, EstadoVacio, Esqueleto, Spinner } from '../../components/estados/Estados.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useCatalogoAdmin, useTemas } from '../../hooks/useCatalogoAdmin.js';
 import { usePeticion } from '../../hooks/usePeticion.js';
+import { invalidarCatalogoAdmin } from '../../api/cacheCatalogoAdmin.js';
 import { adminApi, DIFICULTADES } from '../../api/admin.js';
 import SelectorOrigen, { leerOrigen } from './SelectorOrigen.jsx';
 
@@ -96,6 +98,7 @@ export default function Preguntas() {
   const q = params.get('q') ?? '';
   const pagina = Math.max(1, Number(params.get('pagina')) || 1);
 
+  const { esAdmin } = useAuth();
   const catalogo = useCatalogoAdmin();
   const temas = useTemas(catalogo.datos, origen);
   const [busqueda, setBusqueda] = useState(q);
@@ -162,6 +165,7 @@ export default function Preguntas() {
     setBorrando(true);
     try {
       await adminApi.borrarPregunta(aBorrar.id);
+      invalidarCatalogoAdmin(); // cambian los totales del Resumen
       setAviso({ tipo: 'ok', texto: 'Pregunta eliminada.' });
       setABorrar(null);
       lista.reintentar();
@@ -190,9 +194,14 @@ export default function Preguntas() {
           <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Texto del enunciado o id…" />
         </label>
         <label className="panel-filtros__campo">
-          <span>Módulo o certificación</span>
+          <span>{esAdmin ? 'Módulo o certificación' : 'Módulo'}</span>
           {catalogo.datos ? (
-            <SelectorOrigen catalogo={catalogo.datos} value={origen} onChange={(v) => cambiar({ origen: v, tema: '' })} />
+            <SelectorOrigen
+              catalogo={catalogo.datos}
+              value={origen}
+              todos={esAdmin ? 'Todos' : 'Todos tus módulos'}
+              onChange={(v) => v !== origen && cambiar({ origen: v, tema: '' })}
+            />
           ) : (
             <select disabled>
               <option>Cargando…</option>
@@ -238,6 +247,19 @@ export default function Preguntas() {
 
       {lista.cargando && !filas ? (
         <Esqueleto filas={6} alto={56} etiqueta="Cargando preguntas" />
+      ) : lista.error?.status === 403 ? (
+        <EstadoVacio icono="🔒" titulo="Este módulo no está asignado a tu cuenta" texto="Solo puedes ver y gestionar las preguntas de tus módulos. Si te falta alguno, pídeselo a un administrador.">
+          <button
+            type="button"
+            className="btn btn--primario"
+            onClick={() => {
+              setBusqueda('');
+              setParams(new URLSearchParams(), { replace: true });
+            }}
+          >
+            Ver mis módulos
+          </button>
+        </EstadoVacio>
       ) : lista.error ? (
         <EstadoError error={lista.error} onReintentar={lista.reintentar} titulo="No se han podido cargar las preguntas" />
       ) : !filas?.length ? (

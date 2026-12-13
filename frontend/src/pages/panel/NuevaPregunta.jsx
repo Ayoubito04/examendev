@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EstadoError, Esqueleto, Spinner } from '../../components/estados/Estados.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useCatalogoAdmin, useTemas } from '../../hooks/useCatalogoAdmin.js';
+import { invalidarCatalogoAdmin } from '../../api/cacheCatalogoAdmin.js';
 import { adminApi, DIFICULTADES } from '../../api/admin.js';
 import SelectorOrigen, { leerOrigen, valorOrigen } from './SelectorOrigen.jsx';
 
@@ -43,6 +45,7 @@ export default function NuevaPregunta() {
     : params.get('certificacion')
       ? valorOrigen('certificacion', params.get('certificacion'))
       : '';
+  const { esAdmin } = useAuth();
   const catalogo = useCatalogoAdmin();
   const [f, setF] = useState(() => vacio(inicial));
   const [errores, setErrores] = useState({});
@@ -94,6 +97,7 @@ export default function NuevaPregunta() {
       });
       setEstado({ tipo: 'ok', pregunta: r.pregunta });
       // Mantiene módulo y tema para crear varias seguidas.
+      invalidarCatalogoAdmin(); // cambian los totales del Resumen
       setF((x) => ({ ...vacio(x.origen), tema: x.tema, dificultad: x.dificultad }));
     } catch (err) {
       if (err.campo) setErrores({ [err.campo === 'tema_id' ? 'tema' : err.campo]: err.message });
@@ -129,12 +133,13 @@ export default function NuevaPregunta() {
       <form className="tarjeta form-pregunta" onSubmit={enviar} noValidate>
         <div className="form-pregunta__fila">
           <div className="campo">
-            <label htmlFor="np-origen">Módulo o certificación</label>
+            <label htmlFor="np-origen">{esAdmin ? 'Módulo o certificación' : 'Módulo'}</label>
             <SelectorOrigen
               id="np-origen"
               catalogo={catalogo.datos}
               value={f.origen}
               onChange={(v) => {
+                if (v === f.origen) return;
                 set('origen', v);
                 set('tema', '');
               }}

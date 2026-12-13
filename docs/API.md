@@ -157,10 +157,10 @@ Forma de `ModuloPanel` (en `GET /admin/mis-modulos`):
 | POST | `/admin/modulos/:id/temas` | editor del módulo, admin | `{ nombre: string, orden?: number }` | `201 { ok: true, tema }` |
 | PATCH | `/admin/modulos/:id/temas` | editor del módulo, admin | `{ temas: [{ id: number, orden: number, nombre?: string }] }` | `200 { ok: true, temas }` |
 | PATCH | `/admin/modulos/:id/temas/:temaId` | editor del módulo, admin | `{ nombre?: string, orden?: number }` | `200 { ok: true, tema }` |
-
-Dos temas del mismo módulo no pueden tener el mismo `orden`. Para intercambiarlos, envía los dos en `PATCH /admin/modulos/:id/temas`. Un orden ya ocupado (al crear, al cambiar uno o repetido en la lista) responde `409 { mensaje, error, campo: "orden" }`.
 | DELETE | `/admin/modulos/:id/temas/:temaId` | editor del módulo, admin | — | `200 { ok: true, id, mensaje }` o `409` si tiene preguntas |
 | GET | `/admin/modulos/:id/estadisticas` | editor del módulo, admin | — | `200 { modulo_id, nombre, resumen, por_tema, preguntas_mas_falladas }` |
+
+Dos temas del mismo módulo no pueden tener el mismo `orden`. Para intercambiarlos, envía los dos en `PATCH /admin/modulos/:id/temas`. Un orden ya ocupado (al crear, al cambiar uno o repetido en la lista) responde `409 { mensaje, error, campo: "orden" }`.
 
 Forma de `GET /admin/modulos/:id/estadisticas`:
 ```json

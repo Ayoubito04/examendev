@@ -1,15 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { adminApi } from '../api/admin.js';
+import { guardarCatalogoAdmin, leerCatalogoAdmin } from '../api/cacheCatalogoAdmin.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { usePeticion } from './usePeticion.js';
 import { leerOrigen } from '../pages/panel/SelectorOrigen.jsx';
 
-// Catálogo (módulos + certificaciones) cacheado para toda la sesión del panel.
-let cache = null;
+// Lo que cada rol ve del catálogo: el admin, todo; el editor, solo sus módulos y ninguna
+// certificación (en la fase 1 las certificaciones son solo del admin).
+export function filtrarCatalogo(catalogo, { esAdmin, modulosAsignados }) {
+  if (!catalogo || esAdmin) return catalogo;
+  return {
+    modulos: catalogo.modulos.filter((m) => modulosAsignados.includes(m.id)),
+    certificaciones: [],
+  };
+}
+
+// Catálogo (módulos + certificaciones) cacheado para toda la sesión del panel y filtrado por rol.
 export function useCatalogoAdmin() {
-  return usePeticion(async () => {
-    if (!cache) cache = await adminApi.catalogo();
-    return cache;
-  }, []);
+  const { esAdmin, modulosAsignados } = useAuth();
+  const peticion = usePeticion(async () => leerCatalogoAdmin() ?? guardarCatalogoAdmin(await adminApi.catalogo()), []);
+  const datos = useMemo(
+    () => filtrarCatalogo(peticion.datos, { esAdmin, modulosAsignados }),
+    [peticion.datos, esAdmin, modulosAsignados],
+  );
+  return { ...peticion, datos };
 }
 
 // Temas del origen elegido ("modulo:<id>" o "certificacion:<id>").
