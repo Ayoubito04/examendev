@@ -4,7 +4,7 @@ import TextoCodigo from './TextoCodigo.jsx';
 import { Spinner } from './estados/Estados.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { puntuacionesApi } from '../api/puntuaciones.js';
-import { formatearPuntos } from '../utils/puntos.js';
+import { TRIVIA, formatearPuntos } from '../utils/puntos.js';
 import { guardarPartidaPendiente } from '../utils/partidaPendiente.js';
 
 const LETRAS = ['A', 'B', 'C', 'D'];
@@ -23,22 +23,23 @@ export default function ResultadosTrivia({ modulo, resumen, onRepetir }) {
   const [envio, setEnvio] = useState({ estado: 'inicial' });
   const enviadoRef = useRef(false);
 
+  // El servidor corrige y calcula los puntos: solo se envía qué opción se eligió y cuánto se tardó.
   const datosPartida = {
     moduloId: modulo.id,
-    puntos,
-    aciertos,
-    total,
-    rachaMax,
-    segundos,
-    preguntas: detalle.map((d) => d.pregunta),
-    respuestas: detalle.map((d) => d.elegida),
+    respuestas: detalle.map((d) => ({
+      pregunta_id: d.pregunta.id,
+      opcion_texto: d.elegida !== null && d.elegida !== undefined ? d.pregunta.opciones[d.elegida] : null,
+      tiempo_segundos: Math.min(TRIVIA.segundosPorPregunta, Math.max(0, d.segundos ?? TRIVIA.segundosPorPregunta)),
+    })),
   };
+  // Resumen calculado en el navegador: solo lo usa el modo demostración (sin backend).
+  const resumenLocal = { puntos, aciertos, total, rachaMax, segundos };
 
   const enviar = () => {
     setEnvio({ estado: 'enviando' });
     puntuacionesApi
-      .enviarPartida(datosPartida)
-      .then((r) => setEnvio({ estado: 'ok', posicion: r.posicionGlobal }))
+      .enviarPartida(datosPartida, resumenLocal)
+      .then((r) => setEnvio({ estado: 'ok', posicion: r.posicionGlobal, partida: r.partida }))
       .catch((error) => setEnvio({ estado: 'error', error }));
   };
 
@@ -48,10 +49,12 @@ export default function ResultadosTrivia({ modulo, resumen, onRepetir }) {
     if (enviadoRef.current) return;
     enviadoRef.current = true;
     if (usuario) enviar();
-    else guardarPartidaPendiente(datosPartida);
+    else guardarPartidaPendiente(datosPartida, resumenLocal);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Si el servidor ha guardado la partida, manda su cálculo (es el que cuenta para el ranking).
+  const puntosConfirmados = envio.estado === 'ok' && Number.isFinite(envio.partida?.puntos) ? envio.partida.puntos : null;
   const sumaBase = detalle.reduce((s, d) => s + d.base, 0);
   const sumaRapidez = detalle.reduce((s, d) => s + d.rapidez, 0);
   const extraRacha = puntos - sumaBase - sumaRapidez;
@@ -64,7 +67,7 @@ export default function ResultadosTrivia({ modulo, resumen, onRepetir }) {
         <span className="pildora">Trivia · {modulo.nombre}</span>
         <h1 className="titulo-display titulo-display--md">{mensaje(aciertos, total)}</h1>
         <p className="resultados-trivia__total">
-          <span>{formatearPuntos(puntos)}</span> puntos
+          <span>{formatearPuntos(puntosConfirmados ?? puntos)}</span> puntos
         </p>
         <dl className="resultados-trivia__datos">
           <div>
