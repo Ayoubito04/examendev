@@ -1,7 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { query } from '../db/pool.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'examendev_clave_secreta_super_segura_2026';
+import { JWT_SECRET } from '../config/env.js';
 
 // Busca al usuario en PostgreSQL únicamente a partir del id firmado en el JWT
 async function resolverUsuarioEnBd(payload) {
